@@ -1,0 +1,15 @@
+# Photomosaic stack on Alliance clusters (python 3.11, Alliance wheelhouse first).
+# setup_env.sh tries `pip --no-index` for each package and falls back to PyPI
+# (login nodes have internet) only for the ones the wheelhouse does not provide.
+torch
+torchvision
+kornia
+lpips
+faiss-cpu
+scipy
+scikit-image
+numpy
+pillow
+pyyaml
+matplotlib
+pytest
