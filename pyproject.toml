@@ -1,0 +1,42 @@
+[project]
+name = "mosaic"
+version = "0.1.0"
+description = "Differentiable photomosaic guided by a frozen perceptual judge (LPIPS)"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "torchvision>=0.17",
+    "kornia>=0.7",
+    "lpips>=0.1.4",
+    "faiss-cpu>=1.7.4",
+    "scipy>=1.11",
+    "scikit-image>=0.22",
+    "numpy>=1.26",
+    "pillow>=10",
+    "pyyaml>=6",
+    "matplotlib>=3.8",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mosaic"]
+
+# Local machine has no usable GPU: pull CPU wheels for torch/torchvision.
+# On the cluster, the Alliance wheelhouse is used instead (cluster/setup_env.sh).
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
