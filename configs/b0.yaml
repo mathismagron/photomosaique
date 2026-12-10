@@ -1,0 +1,8 @@
+# B0 - naive baseline: mean Lab colour of the cell, nearest tile, reuse allowed.
+inherit: base.yaml
+name: b0
+method: b0
+
+assign:
+  unique: false
+  reinhard_alpha: 0.0

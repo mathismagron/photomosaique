@@ -1,0 +1,40 @@
+# Shared defaults. Every method config inherits from this file and overrides
+# only what it changes. All hyperparameters live here, none in the code.
+name: base
+method: b1
+seed: 0
+runs_dir: runs
+
+grid:
+  rows: 60        # gh
+  cols: 80        # gw  -> 4800 cells, landscape 4:3
+
+data:
+  library: stl10
+  cache_dir: data/cache
+  target: data/targets/astronaut.png
+  search_px: 32   # s: tile size for search and optimisation
+  render_px: 64   # tile size of the final mosaic
+
+descriptor:
+  lab_grid: 8     # 8x8 Lab thumbnail -> 192 dims
+  batch_size: 4096
+
+assign:
+  k: 32           # Lab candidates per cell
+  k_max: 512      # K is doubled up to this value if the no-reuse matching is infeasible
+  unique: true
+  reinhard_alpha: 0.3
+
+eval:
+  cell_px: 32                      # evaluation resolution per cell
+  sigmas_cells: [0.5, 1.0, 2.0]    # = {s/2, s, 2s} expressed in cells
+  blur_mode: blur_then_down        # exact order (blur, then downsample by floor(sigma/2))
+  lpips_nets: [alex, vgg]          # alex = main judge, vgg = independent second judge
+  lpips_tile: 512
+
+small:            # quick test settings (--small)
+  rows: 15
+  cols: 20
+  k: 8
+  iters: 200

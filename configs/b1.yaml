@@ -1,0 +1,5 @@
+# B1 - classic baseline: 8x8 Lab descriptor, top-K (FAISS), no-reuse sparse matching,
+# then Reinhard mean shift (alpha = 0.3).
+inherit: base.yaml
+name: b1
+method: b1
