@@ -98,6 +98,9 @@ bash scripts/run_all.sh
 METHODS="b1 b" bash scripts/run_all.sh data/targets/astronaut.png
 ```
 
+**Sur le cluster (Vulcan)** : une seule commande soumet tout (cache, 9 cibles en parallèle sur
+GPU, puis collecte des résultats). Voir [`cluster/README.md`](cluster/README.md).
+
 Temps estimés pour un run complet sur CPU 4 cœurs : B0 et B1 quelques secondes, A environ
 5 à 10 min, B et B2 environ 4 à 5 min, plus environ 1 min d'évaluation (LPIPS-VGG sur
 1920×2560). Sur GPU, tout est beaucoup plus rapide : voir `cluster/README.md`.

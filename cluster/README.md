@@ -1,77 +1,106 @@
 # Lancer sur le cluster de l'Alliance (Vulcan)
 
-> **Pas encore testé sur le cluster.** Ces scripts reprennent le modèle de `robustcd/cluster/alliance/`,
-> qui, lui, fonctionne. Le compte SLURM se passe en ligne de commande (`--account=...`) :
-> il n'est écrit en dur nulle part.
-
 Organisation :
 - le code est dans `$HOME/photomosaique` (clone git) ;
 - l'environnement Python est dans `$HOME/envs/photomosaique` ;
-- les données et les résultats sont dans `$SCRATCH/photomosaique/{raw,cache,runs,logs}`.
+- les données et les résultats sont dans `$SCRATCH/photomosaique/{raw,cache,runs}`.
 
-`$SCRATCH` est purgé après une période d'inactivité. Le cache se reconstruit avec les étapes 3 et 4,
-et les résultats se rapatrient avec l'étape 6.
+`$SCRATCH` est purgé après une période d'inactivité. Le cache se reconstruit tout seul :
+`submit_all.sh` le refait s'il manque.
 
-## 1. Code (nœud de connexion)
+## Procédure complète (4 commandes)
+
+Toutes les commandes se lancent sur le **nœud de connexion** (`ssh <user>@vulcan.alliancecan.ca`).
+
+**1. Code** (une fois, puis `git -C ~/photomosaique pull` pour mettre à jour) :
 ```bash
-cd ~ && git clone <URL du dépôt GitHub> photomosaique     # ou, plus tard : git -C ~/photomosaique pull
+cd ~ && git clone https://github.com/mathismagron/photomosaique.git photomosaique
 ```
 
-## 2. Environnement (une seule fois, nœud de connexion)
+**2. Environnement** (une fois, environ 10 min) :
 ```bash
 bash ~/photomosaique/cluster/setup_env.sh
 ```
-Le script :
-- installe les paquets depuis le wheelhouse de l'Alliance, et depuis PyPI seulement pour ceux qui y manquent ;
-- pré-télécharge les réseaux LPIPS (AlexNet, VGG), car les nœuds de calcul n'ont pas internet ;
-- lance `pytest` : les 38 tests doivent passer.
+Ce script installe les paquets (wheelhouse de l'Alliance d'abord, PyPI en repli). Il
+pré-télécharge aussi les réseaux LPIPS (AlexNet, VGG), car les nœuds de calcul n'ont pas
+internet. Il se termine par `pytest` : **les 38 tests doivent passer**.
 
-## 3. Données brutes STL-10 (nœud de connexion, qui a internet)
+**3. Soumission de toute la campagne** :
 ```bash
-mkdir -p $SCRATCH/photomosaique/{raw,logs} && cd $SCRATCH/photomosaique/raw
-wget -c http://ai.stanford.edu/~acoates/stl10/stl10_binary.tar.gz
-md5sum stl10_binary.tar.gz          # attendu : 91f7769df0f17e558f3565bffb0c7dfb
-tar -xzf stl10_binary.tar.gz
+bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
 ```
-Tu peux aussi copier l'archive depuis ton PC :
-`scp ~/Projects/photomosaique/data/raw/stl10_binary.tar.gz vulcan:<chemin de $SCRATCH>/photomosaique/raw/`.
+`<compte>` est ton allocation SLURM (par exemple `def-xxx` ou `aip-xxx`, voir `sshare -U`). Le
+script :
+1. si le cache manque, télécharge STL-10 (2,6 Go, somme md5 vérifiée) sur le nœud de connexion,
+   puis soumet **`build_cache.sbatch`** (CPU, environ 10 min) ;
+2. soumet **`methods.sbatch` en job array** : une tâche GPU (1 L40S) par image de
+   `data/targets/`, soit 9 tâches en parallèle. Chaque tâche lance B0, B1, A, B et B2 : d'abord
+   le test rapide 15×20, puis le run complet 60×80, puis les figures de sa cible ;
+3. soumet **`collect.sbatch`**, qui démarre quand toutes les tâches sont finies (même en cas
+   d'échec de certaines) : tableau des résultats et archives.
 
-## 4. Cache des vignettes (job CPU, ~10 min)
+Tout ce qui concerne une campagne va dans `$SCRATCH/photomosaique/runs/<date_heure>/` : runs,
+figures, logs, tableaux. Le script affiche les identifiants des jobs et le chemin exact.
+
+Pour suivre l'avancement :
 ```bash
-cd $SCRATCH/photomosaique/logs
-sbatch --account=<compte> ~/photomosaique/cluster/build_cache.sbatch --library stl10
+squeue -u $USER
 ```
-Le log doit se terminer par
-`reload: ... tiles_96 (113000, 96, 96, 3) ... desc (113000, 192) finite=True`.
-
-## 5. Les runs
-
-**Baselines B0 et B1 (J1).** Un seul job traite toutes les images de `data/targets/` :
 ```bash
-cd $SCRATCH/photomosaique/logs
-sbatch --account=<compte> ~/photomosaique/cluster/baselines.sbatch
-tail -n 30 mosaic-baselines-*.out     # le tableau des résultats est à la fin
+tail -f $SCRATCH/photomosaique/runs/<campagne>/logs/mosaic-methods-<jobid>_0.out
 ```
-Pour chaque cible, le job lance d'abord le test rapide (15×20), puis le run complet (60×80). Le
-tableau est aussi enregistré dans `$SCRATCH/photomosaique/runs/summary_baselines_<jobid>.md`.
 
-**Toutes les méthodes (B0, B1, A, B, B2)** sur toutes les cibles, avec figures et tableau :
+**4. Récupération, depuis ton PC** : la fin de `logs/mosaic-collect-<jobid>.out` donne la
+commande exacte, par exemple :
 ```bash
-sbatch --account=<compte> ~/photomosaique/cluster/methods.sbatch
-sbatch --account=<compte> --export=ALL,METHODS="b b2" ~/photomosaique/cluster/methods.sbatch data/targets/astronaut.png
+rsync -avP <user>@vulcan.alliancecan.ca:/scratch/<user>/photomosaique/runs/<campagne>_light.tar.gz .
 ```
-Les figures sont écrites dans `$SCRATCH/photomosaique/runs/figures_<cible>_<date>/`, et le tableau
-dans `summary_methods_<jobid>.md`.
-
-**Un run isolé** (tous les arguments sont transmis à `scripts/run.py`) :
 ```bash
-sbatch --account=<compte> ~/photomosaique/cluster/run.sbatch --config configs/b1.yaml --name b1_K16 --set assign.k=16
+tar -xzf <campagne>_light.tar.gz
+```
+
+| Archive | Contenu | Taille |
+|---|---|---|
+| `<campagne>_light.tar.gz` | `summary.md`, `summary_small.md`, `figures_<cible>/` (mosaïques près et loin, zooms, courbes de loss), `crops/`, json de chaque run, logs | quelques dizaines de Mo |
+| `<campagne>_full.tar.gz` | tout, y compris les mosaïques pleine résolution (3840×5120) | environ 1 à 2 Go |
+
+## Variantes
+
+```bash
+# seulement certaines méthodes ou certaines options pour tous les runs
+METHODS="b1 b b2" bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
+EXTRA="diff.lambda_lab=0.5 diff.iters=3000" CAMPAIGN=lab05 bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
+# être prévenu par mail à la fin
+bash ~/photomosaique/cluster/submit_all.sh --account=<compte> --mail-user=<toi@mail> --mail-type=END,FAIL
+# vérifier ce qui serait soumis, sans rien soumettre
+DRY_RUN=1 bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
+```
+
+Toute option `sbatch` passée à `submit_all.sh` s'applique aux trois jobs.
+
+Un run isolé (tous les arguments sont transmis à `scripts/run.py`) :
+```bash
 sbatch --account=<compte> ~/photomosaique/cluster/run.sbatch --config configs/b.yaml --name b_lab0 --set diff.lambda_lab=0
 ```
 
-Pour suivre tes jobs : `squeue -u $USER`.
-
-## 6. Rapatrier les résultats sur le PC
+Une cible, sans job array :
 ```bash
-rsync -av vulcan:'$SCRATCH/photomosaique/runs/' ~/Projects/photomosaique/runs/
+sbatch --account=<compte> ~/photomosaique/cluster/methods.sbatch data/targets/astronaut.png
 ```
+
+## En cas de problème
+
+- **Une tâche a échoué** : `grep '^!!!' $SCRATCH/photomosaique/runs/<campagne>/logs/*.out` liste
+  les runs en échec. Les autres méthodes et cibles continuent malgré l'échec.
+- **Le job du cache a échoué** : les jobs suivants sont annulés automatiquement
+  (`--kill-on-invalid-dep`). Supprime `$SCRATCH/photomosaique/cache/stl10` puis relance `submit_all.sh`.
+- **Temps dépassé** : chaque tâche du job array a 2 h (estimation : 15 à 30 min sur L40S). Pour
+  augmenter : `bash cluster/submit_all.sh --account=<compte> --time=04:00:00`.
+- **Job CPU refusé** (si Vulcan exige un GPU pour tout job) : ajoute
+  `#SBATCH --gres=gpu:l40s:1` dans `build_cache.sbatch` et `collect.sbatch`.
+- **GPU non reconnu** : `--gres=gpu:l40s:1` est la syntaxe de Vulcan. Sur un autre cluster,
+  adapte la ligne `#SBATCH --gres` de `methods.sbatch` (le code ne suppose rien de NVIDIA).
+
+> Ces scripts n'ont pas encore tourné sur Vulcan. Ils sont testés ici en simulant SLURM
+> (soumission à blanc, tâche du job array et job de collecte exécutés à la main sur une petite
+> bibliothèque factice). Ils reprennent le modèle de `robustcd/cluster/alliance/`.
