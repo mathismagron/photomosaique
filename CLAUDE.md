@@ -67,8 +67,10 @@ configs/            # un YAML par méthode
 data/targets/       # images cibles (fournies par l'utilisateur)
 data/cache/         # .npy des vignettes (gitignored)
 mosaic/             # package : data.py, descriptors.py, assign.py, render.py,
-                    #           diffmosaic.py, metrics.py
-scripts/            # build_cache.py, run.py, evaluate.py, make_figures.py
+                    #           baselines.py (B0, B1), rerank.py (A), diffmosaic.py (B, B2),
+                    #           perceptual.py (flou, LPIPS), metrics.py, pipeline.py
+scripts/            # build_cache.py, run.py, evaluate.py, summarize.py, make_figures.py,
+                    # run_all.sh (toutes méthodes × toutes cibles en local)
 runs/<date>_<nom>/  # config.yaml, metrics.json, mosaic.png, crops/ (gitignored)
 tests/
 ```

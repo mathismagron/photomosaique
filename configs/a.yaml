@@ -1,0 +1,5 @@
+# A - perceptual reranking: Lab top-50, reranked by LPIPS between blurred tile and cell
+# (64 px, sigma in {2, 4}), then the same no-reuse matching and Reinhard shift as B1.
+inherit: base.yaml
+name: a
+method: a

@@ -56,6 +56,39 @@ class EvalConfig:
 
 
 @dataclass
+class RerankConfig:
+    """Method A: Lab top-k, then reranking by LPIPS between blurred tile and cell."""
+    k: int  # Lab candidates reranked per cell
+    px: int  # resolution of tile and cell when they are compared
+    sigmas_px: list[float]  # blur scales (at ``px``) of the comparison; distances are summed
+    lpips_net: str  # LPIPS backbone used as judge
+    batch_size: int  # (cell, candidate) pairs per LPIPS batch
+
+
+@dataclass
+class DiffConfig:
+    """Method B: differentiable mosaic (soft tile choice optimised against LPIPS)."""
+    k: int  # Lab candidates per cell (the only choices the optimisation can make)
+    k_fallback: int  # smaller k retried when the candidate tensor does not fit in memory
+    iters: int  # Adam iterations
+    lr: float  # Adam learning rate of the logits
+    tau_start: float  # softmax temperature at the first iteration
+    tau_end: float  # temperature at the last iteration (geometric decay in between)
+    sigmas_cells: list[float]  # blur scales of the loss, in cell units ({s/2, s, 2s})
+    lpips_net: str  # frozen judge
+    blur_mode: str  # "down_then_blur" (candidates pre-pooled, exact by linearity) or "blur_then_down"
+    min_loss_px: int  # blurred images are never subsampled below this short side (LPIPS needs room)
+    lambda_lab: float  # weight of the blurred Lab colour term
+    lab_scale: float  # Lab distances are divided by this (100: Delta E / 100, same order as LPIPS)
+    lambda_div: float  # weight of the soft-usage penalty sum_t relu(u_t - 1)^2
+    div_norm: str  # "sum" (as written) or "cells" (divided by the number of cells)
+    offset: bool  # B2 ablation: learn one Lab offset per cell
+    lambda_offset: float  # L2 weight on the offsets (in lab_scale units)
+    lr_offset: float  # Adam learning rate of the offsets (Lab units)
+    log_every: int  # iterations between two history records
+
+
+@dataclass
 class SmallConfig:
     rows: int
     cols: int
@@ -66,13 +99,15 @@ class SmallConfig:
 @dataclass
 class Config:
     name: str
-    method: str  # "b0" | "b1" (later: "a", "b")
+    method: str  # "b0" | "b1" | "a" | "b"
     seed: int
     runs_dir: str
     grid: GridConfig
     data: DataConfig
     descriptor: DescriptorConfig
     assign: AssignConfig
+    rerank: RerankConfig
+    diff: DiffConfig
     eval: EvalConfig
     small: SmallConfig
 
@@ -146,15 +181,17 @@ def config_from_dict(raw: dict) -> Config:
 def load_config(path: str | Path, overrides: list[str] | None = None, small: bool = False) -> Config:
     """Load a config file (following ``inherit``), apply overrides, optionally shrink it.
 
-    ``small`` applies the quick-test settings from the ``small`` section (grid and K),
-    so that every method is first tried on a small problem.
+    ``small`` applies the quick-test settings from the ``small`` section (grid, K of
+    every method, iterations of B), so that every method is first tried on a small problem.
     """
     raw = _read_yaml_chain(Path(path))
     raw = apply_overrides(raw, overrides or [])
     if small:
         s = raw["small"]
         raw = apply_overrides(
-            raw, [f"grid.rows={s['rows']}", f"grid.cols={s['cols']}", f"assign.k={s['k']}"]
+            raw,
+            [f"grid.rows={s['rows']}", f"grid.cols={s['cols']}", f"assign.k={s['k']}",
+             f"rerank.k={s['k']}", f"diff.k={s['k']}", f"diff.iters={s['iters']}"],
         )
     return config_from_dict(raw)
 

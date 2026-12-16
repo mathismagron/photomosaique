@@ -51,3 +51,8 @@ def reinhard_mean_shift(tiles: torch.Tensor, cells: torch.Tensor, alpha: float) 
         dim=(-2, -1), keepdim=True
     )
     return lab_to_rgb(tile_lab + alpha * shift)
+
+
+def apply_lab_offset(images: torch.Tensor, offset: torch.Tensor) -> torch.Tensor:
+    """Add one Lab offset per image: images (C, 3, h, w) RGB in [0, 1], offset (C, 3)."""
+    return lab_to_rgb(rgb_to_lab(images) + offset[:, :, None, None])

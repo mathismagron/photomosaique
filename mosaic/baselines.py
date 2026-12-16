@@ -23,6 +23,7 @@ class Selection:
     ids: np.ndarray  # chosen tile id per cell, row-major, shape (C,)
     reinhard_alpha: float  # colour transfer to apply when rendering
     info: dict = field(default_factory=dict)  # method-specific details for the run log
+    lab_offset: np.ndarray | None = None  # (C, 3) Lab offset per cell, applied last (B2)
 
 
 def cell_descriptors(cells: torch.Tensor, grid: int) -> np.ndarray:

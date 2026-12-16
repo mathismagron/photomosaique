@@ -66,6 +66,24 @@ class LPIPSJudge(nn.Module):
         """Per-image distance, shape (N,)."""
         return self.model(x * 2.0 - 1.0, y * 2.0 - 1.0).flatten()
 
+    def features(self, x: torch.Tensor) -> list[torch.Tensor]:
+        """Unit-normalised backbone features of RGB images in [0, 1].
+
+        Splitting LPIPS into ``features`` + ``distance`` lets a fixed image (the target,
+        or a target cell compared with many tiles) be encoded once.
+        """
+        import lpips
+
+        h = self.model.net.forward(self.model.scaling_layer(x * 2.0 - 1.0))
+        return [lpips.normalize_tensor(f) for f in h]
+
+    def distance(self, fx: list[torch.Tensor], fy: list[torch.Tensor]) -> torch.Tensor:
+        """LPIPS from two feature lists (broadcastable batches); shape (N,)."""
+        total = 0.0
+        for lin, a, b in zip(self.model.lins, fx, fy):
+            total = total + lin((a - b) ** 2).mean(dim=(-2, -1))
+        return total.flatten()
+
     @torch.no_grad()
     def tiled(self, x: torch.Tensor, y: torch.Tensor, tile: int) -> float:
         """LPIPS of two large (1, 3, H, W) images, averaged over tiles weighted by area.

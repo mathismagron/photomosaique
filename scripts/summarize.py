@@ -35,9 +35,12 @@ def main() -> None:
             continue
         metrics = json.loads(metrics_path.read_text())
         cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
+        method = cfg["method"]
+        if method == "b" and cfg.get("diff", {}).get("offset"):
+            method = "b2"
         cells = [
             run_dir.name,
-            cfg["method"],
+            method,
             Path(cfg["data"]["target"]).stem,
             f"{cfg['grid']['rows']}×{cfg['grid']['cols']}",
         ]

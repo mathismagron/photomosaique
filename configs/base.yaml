@@ -26,6 +26,33 @@ assign:
   unique: true
   reinhard_alpha: 0.3
 
+rerank:           # method A
+  k: 50           # Lab candidates reranked by LPIPS
+  px: 64          # tile and cell compared at 64 px
+  sigmas_px: [2, 4]
+  lpips_net: alex
+  batch_size: 512
+
+diff:             # method B (B2 = offset: true)
+  k: 32
+  k_fallback: 16
+  iters: 2000
+  lr: 0.05
+  tau_start: 1.0
+  tau_end: 0.01
+  sigmas_cells: [0.5, 1.0, 2.0]    # {s/2, s, 2s}
+  lpips_net: alex
+  blur_mode: down_then_blur        # exact: candidates are box-pooled before mixing (linear)
+  min_loss_px: 64
+  lambda_lab: 1.0
+  lab_scale: 100.0
+  lambda_div: 0.1
+  div_norm: cells               # sum_t relu(u_t-1)^2 divided by the number of cells (raw sum dwarfs LPIPS)
+  offset: false
+  lambda_offset: 1.0
+  lr_offset: 0.1
+  log_every: 20
+
 eval:
   cell_px: 32                      # evaluation resolution per cell
   sigmas_cells: [0.5, 1.0, 2.0]    # = {s/2, s, 2s} expressed in cells

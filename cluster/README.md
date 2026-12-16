@@ -24,7 +24,7 @@ bash ~/photomosaique/cluster/setup_env.sh
 Le script :
 - installe les paquets depuis le wheelhouse de l'Alliance, et depuis PyPI seulement pour ceux qui y manquent ;
 - pré-télécharge les réseaux LPIPS (AlexNet, VGG), car les nœuds de calcul n'ont pas internet ;
-- lance `pytest` : les 25 tests doivent passer.
+- lance `pytest` : les 38 tests doivent passer.
 
 ## 3. Données brutes STL-10 (nœud de connexion, qui a internet)
 ```bash
@@ -55,9 +55,18 @@ tail -n 30 mosaic-baselines-*.out     # le tableau des résultats est à la fin
 Pour chaque cible, le job lance d'abord le test rapide (15×20), puis le run complet (60×80). Le
 tableau est aussi enregistré dans `$SCRATCH/photomosaique/runs/summary_baselines_<jobid>.md`.
 
+**Toutes les méthodes (B0, B1, A, B, B2)** sur toutes les cibles, avec figures et tableau :
+```bash
+sbatch --account=<compte> ~/photomosaique/cluster/methods.sbatch
+sbatch --account=<compte> --export=ALL,METHODS="b b2" ~/photomosaique/cluster/methods.sbatch data/targets/astronaut.png
+```
+Les figures sont écrites dans `$SCRATCH/photomosaique/runs/figures_<cible>_<date>/`, et le tableau
+dans `summary_methods_<jobid>.md`.
+
 **Un run isolé** (tous les arguments sont transmis à `scripts/run.py`) :
 ```bash
 sbatch --account=<compte> ~/photomosaique/cluster/run.sbatch --config configs/b1.yaml --name b1_K16 --set assign.k=16
+sbatch --account=<compte> ~/photomosaique/cluster/run.sbatch --config configs/b.yaml --name b_lab0 --set diff.lambda_lab=0
 ```
 
 Pour suivre tes jobs : `squeue -u $USER`.

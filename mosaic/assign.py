@@ -67,3 +67,26 @@ def lab_unique_assignment(
             if k >= k_max:
                 raise
             k = min(2 * k, k_max)
+
+
+def candidates_with_fallback(
+    index: faiss.Index, queries: np.ndarray, k: int, k_max: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Top-k Lab candidates of every cell, guaranteed to admit a no-reuse assignment.
+
+    The B1 assignment (Lab matching, k grown up to ``k_max`` if needed) is computed,
+    and in every row where B1's tile is not among the top-k it replaces the worst
+    candidate. A later matching restricted to these candidates is then always feasible.
+
+    Returns (dist (C, k), ids (C, k), b1_ids (C,)); rows stay sorted by distance
+    except for the inserted B1 tiles.
+    """
+    b1_ids, _ = lab_unique_assignment(index, queries, k, k_max)
+    dist, ids = search(index, queries, k)
+    missing = ~(ids == b1_ids[:, None]).any(axis=1)
+    if missing.any():
+        rows = np.nonzero(missing)[0]
+        ids[rows, -1] = b1_ids[rows]
+        vecs = index.reconstruct_batch(b1_ids[rows])
+        dist[rows, -1] = np.linalg.norm(vecs - queries[rows], axis=1)
+    return dist, ids, b1_ids

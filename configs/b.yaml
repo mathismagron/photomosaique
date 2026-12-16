@@ -1,0 +1,5 @@
+# B - differentiable mosaic: logits over the Lab top-32 of every cell, soft render
+# softmax(theta / tau), multi-scale blurred LPIPS + Lab + usage loss, tau 1 -> 0.01.
+inherit: base.yaml
+name: b
+method: b

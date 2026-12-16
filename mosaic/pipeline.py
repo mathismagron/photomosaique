@@ -14,26 +14,34 @@ import torch
 import yaml
 
 from mosaic.baselines import Selection, select_b0, select_b1
+from mosaic.diffmosaic import select_b
 from mosaic.config import Config, config_from_dict, save_config
 from mosaic.data import Library, load_library, load_target, read_image, save_image
 from mosaic.metrics import evaluate_mosaic
 from mosaic.perceptual import LPIPSJudge
-from mosaic.render import assemble_grid, reinhard_mean_shift, split_grid
+from mosaic.rerank import select_a
+from mosaic.render import apply_lab_offset, assemble_grid, reinhard_mean_shift, split_grid
 from mosaic.utils import Timer, get_device, make_run_dir, run_metadata, seed_everything
 
 METHODS: dict[str, Callable[[Library, torch.Tensor, Config], Selection]] = {
     "b0": select_b0,
     "b1": select_b1,
+    "a": select_a,
+    "b": select_b,  # B2 is method "b" with diff.offset = true
 }
 
 
 def render_mosaic(lib: Library, ids: np.ndarray, target: torch.Tensor, rows: int, cols: int,
-                  px: int, reinhard_alpha: float, device: str = "cpu") -> torch.Tensor:
-    """Final mosaic (3, rows*px, cols*px). Colour transfer uses the target cells' means."""
+                  px: int, reinhard_alpha: float, device: str = "cpu",
+                  lab_offset: np.ndarray | None = None) -> torch.Tensor:
+    """Final mosaic (3, rows*px, cols*px). Colour transfer uses the target cells' means;
+    the optional per-cell Lab offset (B2) is added after it."""
     tiles = lib.tiles(ids, px, device)
     if reinhard_alpha:
         cells = split_grid(target.to(device), rows, cols)
         tiles = reinhard_mean_shift(tiles, cells, reinhard_alpha)
+    if lab_offset is not None:
+        tiles = apply_lab_offset(tiles, torch.as_tensor(lab_offset, device=device))
     return assemble_grid(tiles, rows, cols).clamp(0, 1)
 
 
@@ -54,9 +62,11 @@ def run(cfg: Config, judges: dict[str, LPIPSJudge] | None = None) -> Path:
         selection = METHODS[cfg.method](lib, cells, cfg)
     with timer("render"):
         mosaic = render_mosaic(lib, selection.ids, target, rows, cols, cfg.data.render_px,
-                               selection.reinhard_alpha, device)
+                               selection.reinhard_alpha, device, selection.lab_offset)
 
     np.save(run_dir / "ids.npy", selection.ids)
+    if selection.lab_offset is not None:
+        np.save(run_dir / "lab_offset.npy", selection.lab_offset)
     save_image(mosaic, run_dir / "mosaic.png")
     (run_dir / "selection.json").write_text(json.dumps(selection.info, indent=2))
     (run_dir / "timing.json").write_text(json.dumps(timer.durations, indent=2))

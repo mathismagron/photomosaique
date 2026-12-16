@@ -1,0 +1,6 @@
+# B2 - ablation of B: one learned Lab offset per cell (3 parameters), L2-regularised.
+inherit: b.yaml
+name: b2
+
+diff:
+  offset: true
