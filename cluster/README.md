@@ -23,6 +23,9 @@ bash ~/photomosaique/cluster/setup_env.sh
 ```
 Ce script fait seulement ce qui demande internet : l'installation des paquets et le
 téléchargement des poids AlexNet et VGG de LPIPS dans `$HOME/weights/torch`. Il ne calcule rien.
+- Le paquet `lpips` du wheelhouse est livré **sans ses poids** (`weights/v0.1/*.pth`). Le script
+  les télécharge alors depuis le dépôt officiel (richzhang/PerceptualSimilarity), avec
+  vérification sha256, dans `$HOME/weights/torch/lpips/v0.1/`, où le code les cherche.
 - Les paquets viennent du wheelhouse de l'Alliance (`pip --no-index`). Seuls `kornia` et `lpips`
   peuvent venir de PyPI s'ils y manquent, car ce sont des paquets Python purs.
 - **`faiss-cpu` n'est pas installé** : le wheelhouse ne l'a pas, et PyPI voudrait le compiler

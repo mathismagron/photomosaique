@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
+import os
 import warnings
+from pathlib import Path
 
 import kornia
 import torch
@@ -47,6 +49,28 @@ def blur_down(x: torch.Tensor, sigma: float, mode: str) -> torch.Tensor:
     raise ValueError(f"unknown blur mode {mode!r}")
 
 
+LPIPS_VERSION = "0.1"  # lpips compares it to "0.1": the "v" prefix only names the folder
+
+
+def lpips_fallback_dir() -> Path:
+    """Where setup_env.sh puts the LPIPS linear weights when the installed package lacks
+    them (the Alliance wheelhouse build ships without its .pth files)."""
+    torch_home = os.environ.get("TORCH_HOME", os.path.join(os.path.expanduser("~"), ".cache", "torch"))
+    return Path(os.environ.get("MOSAIC_LPIPS_WEIGHTS", os.path.join(torch_home, "lpips", "v" + LPIPS_VERSION)))
+
+
+def resolve_lpips_weights(net: str, package_dir: Path, fallback_dir: Path) -> Path:
+    """Linear-layer weights of LPIPS-<net>: from the package if present, else the fallback."""
+    for folder in (package_dir, fallback_dir):
+        path = Path(folder) / f"{net}.pth"
+        if path.is_file():
+            return path
+    raise FileNotFoundError(
+        f"LPIPS weights {net}.pth found neither in {package_dir} nor in {fallback_dir}. "
+        "Run cluster/setup_env.sh on a node with internet (it downloads them), or set "
+        "MOSAIC_LPIPS_WEIGHTS to a folder holding alex.pth and vgg.pth.")
+
+
 class LPIPSJudge(nn.Module):
     """Frozen LPIPS network. Inputs are RGB in [0, 1]; converted to [-1, 1] explicitly."""
 
@@ -54,9 +78,12 @@ class LPIPSJudge(nn.Module):
         super().__init__()
         import lpips  # heavy import, only when a judge is needed
 
+        package_dir = Path(lpips.__file__).parent / "weights" / ("v" + LPIPS_VERSION)
+        weights = resolve_lpips_weights(net, package_dir, lpips_fallback_dir())
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # torchvision "pretrained" deprecation noise
-            self.model = lpips.LPIPS(net=net, verbose=False)
+            self.model = lpips.LPIPS(net=net, version=LPIPS_VERSION, model_path=str(weights),
+                                     verbose=False)
         self.model.to(device).eval()
         for p in self.model.parameters():
             p.requires_grad_(False)

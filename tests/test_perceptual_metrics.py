@@ -33,3 +33,19 @@ def test_far_view_metrics_identical_images():
 
 def test_diversity_metrics():
     assert diversity_metrics(np.array([3, 3, 5, 7, 3])) == {"n_distinct": 3, "max_reuse": 3}
+
+
+def test_lpips_weights_fallback(tmp_path):
+    import pytest
+
+    from mosaic.perceptual import resolve_lpips_weights
+
+    pkg, fallback = tmp_path / "pkg", tmp_path / "fallback"
+    pkg.mkdir()
+    fallback.mkdir()
+    (fallback / "alex.pth").write_bytes(b"x")
+    assert resolve_lpips_weights("alex", pkg, fallback) == fallback / "alex.pth"
+    (pkg / "alex.pth").write_bytes(b"y")
+    assert resolve_lpips_weights("alex", pkg, fallback) == pkg / "alex.pth"  # package first
+    with pytest.raises(FileNotFoundError):
+        resolve_lpips_weights("vgg", pkg, fallback)
