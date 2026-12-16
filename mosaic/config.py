@@ -36,6 +36,7 @@ class DataConfig:
 class DescriptorConfig:
     lab_grid: int  # descriptor = Lab image downsampled to lab_grid x lab_grid
     batch_size: int  # images per batch when computing descriptors
+    knn: str  # exact search backend: "faiss", "torch" or "auto" (faiss if installed)
 
 
 @dataclass

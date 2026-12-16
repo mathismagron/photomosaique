@@ -13,6 +13,7 @@
 set -euo pipefail
 REPO="${MOSAIC_REPO:-$HOME/photomosaique}"
 ENV_DIR="${MOSAIC_ENV:-$HOME/envs/photomosaique}"
+export TORCH_HOME="${TORCH_HOME:-$HOME/weights/torch}"   # LPIPS backbones, downloaded by setup_env.sh
 module load StdEnv/2023 "${MOSAIC_PY_MODULE:-python/3.11}"
 # shellcheck disable=SC1091
 source "$ENV_DIR/bin/activate"

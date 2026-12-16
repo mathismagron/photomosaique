@@ -66,7 +66,7 @@ au lieu de 32, soit 64 fois moins de mémoire. La loss reste identique à celle 
 
 ```bash
 uv sync                                   # environnement (torch CPU)
-uv run python -m pytest -q                # 38 tests
+uv run python -m pytest -q                # 40 tests
 ```
 
 ### Données STL-10 (une seule fois)
@@ -121,6 +121,10 @@ le tableau markdown.
 
 ## Choix d'implémentation à connaître
 
+- **Recherche top-K exacte** : FAISS (`IndexFlatL2`) s'il est installé, sinon la même recherche
+  en PyTorch, sur GPU si disponible (`descriptor.knn: auto | faiss | torch`). Les résultats sont
+  identiques. Sur le cluster de l'Alliance, `faiss-cpu` n'est pas installable : c'est PyTorch
+  qui est utilisé.
 - **`diff.div_norm: cells`** : la pénalité Σ_t relu(u_t − 1)² est divisée par le nombre de
   cellules. Brute, elle vaut environ 10³ au départ contre environ 0,5 pour LPIPS et pilote
   seule l'optimisation. `div_norm: sum` rétablit la formule brute.

@@ -60,3 +60,28 @@ def test_nearest_allows_reuse():
     tiles = np.array([[0.0, 0.0], [10.0, 10.0]], dtype=np.float32)
     queries = np.array([[0.1, 0.0], [0.0, 0.2], [9.0, 9.0]], dtype=np.float32)
     assert nearest(build_index(tiles), queries).tolist() == [0, 0, 1]
+
+
+def test_torch_index_matches_faiss():
+    from mosaic.descriptors import TorchFlatL2, faiss_available, search
+
+    rng = np.random.default_rng(3)
+    base = rng.normal(size=(2000, 24)).astype(np.float32)
+    queries = rng.normal(size=(50, 24)).astype(np.float32)
+    t = TorchFlatL2(base, device="cpu", chunk=16)
+    dist_t, ids_t = search(t, queries, 10)
+    ref = np.linalg.norm(base[None] - queries[:, None], axis=-1)
+    assert np.array_equal(ids_t, np.argsort(ref, axis=1)[:, :10])
+    assert np.allclose(dist_t, np.sort(ref, axis=1)[:, :10], atol=1e-3)
+    assert np.allclose(t.reconstruct_batch(np.array([4, 7])), base[[4, 7]])
+    if faiss_available():
+        dist_f, ids_f = search(build_index(base, "faiss"), queries, 10)
+        assert np.array_equal(ids_f, ids_t) and np.allclose(dist_f, dist_t, atol=1e-3)
+
+
+def test_unique_assignment_with_torch_backend():
+    rng = np.random.default_rng(2)
+    tiles = rng.normal(size=(500, 6)).astype(np.float32)
+    queries = np.zeros((40, 6), dtype=np.float32)
+    chosen, _ = lab_unique_assignment(build_index(tiles, "torch"), queries, k=4, k_max=64)
+    assert len(np.unique(chosen)) == 40

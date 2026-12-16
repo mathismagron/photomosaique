@@ -17,20 +17,33 @@ Toutes les commandes se lancent sur le **nœud de connexion** (`ssh <user>@vulca
 cd ~ && git clone https://github.com/mathismagron/photomosaique.git photomosaique
 ```
 
-**2. Environnement** (une fois, environ 10 min) :
+**2. Environnement** (une fois, environ 10 min, sur le nœud de connexion car il faut internet) :
 ```bash
 bash ~/photomosaique/cluster/setup_env.sh
 ```
-Ce script installe les paquets (wheelhouse de l'Alliance d'abord, PyPI en repli). Il
-pré-télécharge aussi les réseaux LPIPS (AlexNet, VGG), car les nœuds de calcul n'ont pas
-internet. Il se termine par `pytest` : **les 38 tests doivent passer**.
+Ce script fait seulement ce qui demande internet : l'installation des paquets et le
+téléchargement des poids AlexNet et VGG de LPIPS dans `$HOME/weights/torch`. Il ne calcule rien.
+- Les paquets viennent du wheelhouse de l'Alliance (`pip --no-index`). Seuls `kornia` et `lpips`
+  peuvent venir de PyPI s'ils y manquent, car ce sont des paquets Python purs.
+- **`faiss-cpu` n'est pas installé** : le wheelhouse ne l'a pas, et PyPI voudrait le compiler
+  (erreur `swig`). Le code utilise alors sa recherche exacte en PyTorch, sur GPU. Les résultats
+  sont les mêmes : un test le vérifie.
+- Si tu avais déjà lancé une version précédente du script, relance-le simplement : il réutilise
+  l'environnement existant.
+
+Les vérifications (`pytest`, LPIPS sur GPU, recherche exacte) tournent ensuite sur un **nœud de
+calcul**, dans `check_env.sbatch`. `submit_all.sh` soumet ce job en premier. Pour le lancer seul :
+`sbatch --account=<compte> ~/photomosaique/cluster/check_env.sbatch` (le log doit finir par `ENV OK`).
 
 **3. Soumission de toute la campagne** :
 ```bash
 bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
 ```
-`<compte>` est ton allocation SLURM (par exemple `def-xxx` ou `aip-xxx`, voir `sshare -U`). Le
-script :
+`<compte>` est ton allocation SLURM (par exemple `def-xxx` ou `aip-xxx`, voir `sshare -U`). Seuls
+les téléchargements et les soumissions tournent sur le nœud de connexion ; tout le calcul tourne
+dans des jobs. Le script :
+0. soumet **`check_env.sbatch`** (GPU, environ 5 min) : tests et vérification GPU. Si ce job
+   échoue, rien d'autre ne démarre ;
 1. si le cache manque, télécharge STL-10 (2,6 Go, somme md5 vérifiée) sur le nœud de connexion,
    puis soumet **`build_cache.sbatch`** (CPU, environ 10 min) ;
 2. soumet **`methods.sbatch` en job array** : une tâche GPU (1 L40S) par image de
@@ -72,6 +85,8 @@ METHODS="b1 b b2" bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
 EXTRA="diff.lambda_lab=0.5 diff.iters=3000" CAMPAIGN=lab05 bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
 # être prévenu par mail à la fin
 bash ~/photomosaique/cluster/submit_all.sh --account=<compte> --mail-user=<toi@mail> --mail-type=END,FAIL
+# environnement déjà vérifié : sauter le job de vérification
+SKIP_CHECK=1 bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
 # vérifier ce qui serait soumis, sans rien soumettre
 DRY_RUN=1 bash ~/photomosaique/cluster/submit_all.sh --account=<compte>
 ```
@@ -90,6 +105,8 @@ sbatch --account=<compte> ~/photomosaique/cluster/methods.sbatch data/targets/as
 
 ## En cas de problème
 
+- **Le job de vérification a échoué** : lis `logs/mosaic-check-<jobid>.out`. Les jobs suivants
+  sont annulés automatiquement.
 - **Une tâche a échoué** : `grep '^!!!' $SCRATCH/photomosaique/runs/<campagne>/logs/*.out` liste
   les runs en échec. Les autres méthodes et cibles continuent malgré l'échec.
 - **Le job du cache a échoué** : les jobs suivants sont annulés automatiquement
@@ -98,6 +115,9 @@ sbatch --account=<compte> ~/photomosaique/cluster/methods.sbatch data/targets/as
   augmenter : `bash cluster/submit_all.sh --account=<compte> --time=04:00:00`.
 - **Job CPU refusé** (si Vulcan exige un GPU pour tout job) : ajoute
   `#SBATCH --gres=gpu:l40s:1` dans `build_cache.sbatch` et `collect.sbatch`.
+- **Poids LPIPS introuvables sur le nœud de calcul** (erreur de téléchargement) : relance
+  `setup_env.sh` sur le nœud de connexion. Les jobs lisent les poids dans `$HOME/weights/torch`
+  (`TORCH_HOME`).
 - **GPU non reconnu** : `--gres=gpu:l40s:1` est la syntaxe de Vulcan. Sur un autre cluster,
   adapte la ligne `#SBATCH --gres` de `methods.sbatch` (le code ne suppose rien de NVIDIA).
 

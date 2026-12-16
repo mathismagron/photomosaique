@@ -289,7 +289,7 @@ def select_b(lib: Library, cells: torch.Tensor, cfg: Config) -> Selection:
     sigmas_px = [sc * s for sc in dc.sigmas_cells]
     pool0, scales = plan_scales(sigmas_px, s, rows * s, dc.min_loss_px, dc.blur_mode)
 
-    index = build_index(lib.desc)
+    index = build_index(lib.desc, cfg.descriptor.knn)
     queries = cell_descriptors(cells, cfg.descriptor.lab_grid)
     judge = LPIPSJudge(dc.lpips_net, device)
     target = assemble_grid(cells, rows, cols)[None].to(device)

@@ -1,15 +1,16 @@
-# Photomosaic stack on Alliance clusters (python 3.11, Alliance wheelhouse first).
-# setup_env.sh tries `pip --no-index` for each package and falls back to PyPI
-# (login nodes have internet) only for the ones the wheelhouse does not provide.
+# Photomosaic stack on Alliance clusters (python 3.11), installed by setup_env.sh.
+# All from the Alliance wheelhouse (`pip install --no-index`) in one resolver call.
+# Not listed here:
+#   faiss-cpu : no wheel in the wheelhouse and PyPI builds it from source (needs swig);
+#               the code then uses its exact PyTorch search instead (descriptor.knn: auto).
+#   kornia, lpips : tried in the wheelhouse first, then PyPI (pure-Python wheels).
 torch
 torchvision
-kornia
-lpips
-faiss-cpu
 scipy
 scikit-image
 numpy
 pillow
 pyyaml
 matplotlib
+tqdm
 pytest

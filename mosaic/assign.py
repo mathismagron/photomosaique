@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import faiss
+from typing import Any
+
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
@@ -14,7 +15,7 @@ class InfeasibleMatching(ValueError):
     """The candidate lists do not allow one distinct tile per cell (Hall's condition fails)."""
 
 
-def nearest(index: faiss.Index, queries: np.ndarray) -> np.ndarray:
+def nearest(index: Any, queries: np.ndarray) -> np.ndarray:
     """Closest tile for every query; the same tile may be used many times."""
     _, ids = search(index, queries, 1)
     return ids[:, 0]
@@ -52,7 +53,7 @@ def unique_assignment(cost: np.ndarray, ids: np.ndarray) -> np.ndarray:
 
 
 def lab_unique_assignment(
-    index: faiss.Index, queries: np.ndarray, k: int, k_max: int
+    index: Any, queries: np.ndarray, k: int, k_max: int
 ) -> tuple[np.ndarray, int]:
     """Top-k Lab candidates + no-reuse matching; k is doubled while infeasible.
 
@@ -70,7 +71,7 @@ def lab_unique_assignment(
 
 
 def candidates_with_fallback(
-    index: faiss.Index, queries: np.ndarray, k: int, k_max: int
+    index: Any, queries: np.ndarray, k: int, k_max: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Top-k Lab candidates of every cell, guaranteed to admit a no-reuse assignment.
 

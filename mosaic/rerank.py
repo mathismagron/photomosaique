@@ -57,7 +57,7 @@ def select_a(lib: Library, cells: torch.Tensor, cfg: Config) -> Selection:
     rc = cfg.rerank
     rows, cols = cfg.grid.rows, cfg.grid.cols
     device = get_device()
-    index = build_index(lib.desc)
+    index = build_index(lib.desc, cfg.descriptor.knn)
     queries = cell_descriptors(cells, cfg.descriptor.lab_grid)
     dist, ids, _ = candidates_with_fallback(index, queries, rc.k, cfg.assign.k_max)
 

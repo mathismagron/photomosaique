@@ -19,6 +19,7 @@ data:
 descriptor:
   lab_grid: 8     # 8x8 Lab thumbnail -> 192 dims
   batch_size: 4096
+  knn: auto      # exact L2 search: faiss if installed, else torch (GPU when available)
 
 assign:
   k: 32           # Lab candidates per cell

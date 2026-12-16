@@ -37,7 +37,7 @@ def _select(lib: Library, cells: torch.Tensor, cfg: Config, feature: str) -> Sel
         queries, base = mean_lab_from_descriptor(desc, cfg.descriptor.lab_grid), lib.mean_lab
     else:
         queries, base = desc, lib.desc
-    index = build_index(base)
+    index = build_index(base, cfg.descriptor.knn)
     info: dict = {"feature": feature}
     if cfg.assign.unique:
         ids, k_used = lab_unique_assignment(index, queries, cfg.assign.k, cfg.assign.k_max)
